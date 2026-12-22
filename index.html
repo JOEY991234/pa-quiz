@@ -219,7 +219,7 @@ const TYPE={single:'单选',multi:'多选',tf5:'五条判断'};
 function cardHTML(q,interactive=true){
  const name=BANK.lessons[q.lesson]||'';
  let h=`<div class="meta"><span class="tag k">${LN(q.lesson)}</span><span class="tag">${esc(name)}</span><span class="tag">${q.img?'看图·':''}${TYPE[q.type]}</span>${q.topic?`<span>${esc(q.topic)}</span>`:''}</div><p class="stem">${esc(q.stem)}</p>`;
- if(q.img&&BANK.images&&BANK.images[q.img])h+=`<figure class="qimg"><img loading="lazy" alt="${LN(q.lesson)} ${esc(q.src)} 图" src="${BANK.images[q.img]}"><figcaption>${q.legend?esc(q.legend):''}</figcaption></figure>`;
+ if(q.img&&BANK.images&&BANK.images[q.img])h+=`<figure class="qimg"><img loading="lazy" alt="${LN(q.lesson)} ${esc(q.src)} 图" data-enc="${BANK.images[q.img]}" src="${encSrc(BANK.images[q.img])}"><figcaption>${q.legend?esc(q.legend):''}</figcaption></figure>`;
  if(q.type==='tf5'){
   h+=q.items.map((it,i)=>{const a=ans[i];let fb='';
    if(graded){const ok=a===it.t;fb=`<div class="why"><b class="${ok?'ok':'bad'}">${ok?'✓':'✗'} 正确答案：${it.t?'对':'错'}</b>${it.why?'。'+esc(it.why):''} <span class="num">【${esc(it.src)}】</span>${!ok&&!it.why&&it.note?`<span class="nt">笔记：${esc(it.note)}</span>`:''}</div>`}
@@ -311,9 +311,9 @@ function renderSet(){
  <div class="field"><div><b>每天复习上限</b><div class="note">到期题太多时，一天最多复习多少道</div></div><input type="number" id="mr" min="10" max="1000" value="${S.settings.maxReview}"></div>
  <div class="field"><div><b>题库</b><div class="note">${esc(bankSrc)}，共 ${qs().length} 题，更新于 ${esc(BANK.updated||'')}</div></div>${OFFLINE?'':'<button class="btn" id="rl" style="flex:0 0 auto">重新读取</button>'}</div>
  <div class="field"><div><b>进度保存</b><div class="note">${esc(syncNote)}</div></div></div>
- ${typeof gsField==='function'?gsField():''}
+ ${typeof gsField==='function'?encField()+gsField():''}
  <div class="field"><div><b>今天已学新题</b><div class="note num">${daily().newDone} 道</div></div></div>
-${OFFLINE?`<div class="field"><div><b>备份进度</b><div class="note">进度只存在这个浏览器里；清理浏览器数据会丢，换浏览器也看不到。定期导出一份备份，需要时再导入。</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ex" style="flex:0 0 auto">导出</button><label class="btn" style="flex:0 0 auto;display:grid;place-items:center">导入<input type="file" id="im" accept=".json,application/json" hidden></label></div></div>`:''}
+${OFFLINE?`<div class="field"><div><b>备份进度</b><div class="note">进度只存在这个浏览器里；清理浏览器数据会丢，换浏览器也看不到。定期导出一份备份，需要时再导入。</div></div><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="ex" style="flex:0 0 auto">导出</button><label class="btn" style="flex:0 0 auto;display:grid;place-items:center">导入<input type="file" id="im" accept=".json,application/json" hidden></label></div></div>`:'<div class="field"><div><b>导入进度</b><div class="note">把另一个网页「设置」→「备份进度」→「导出」的文件选进来，会和这里的进度合并，同一题保留较新的记录。</div></div><label class="btn" style="flex:0 0 auto;display:grid;place-items:center">导入<input type="file" id="im" accept=".json,application/json" hidden></label></div>'}
  <h2 class="s">怎么用</h2><p class="note">每次答完先看解析，再按真实记忆程度点「困难 / 良好 / 简单」：越容易，下次间隔越长（1 天 → 几天 → 几周）；答错的题 10 分钟后在本轮重来，明天再复习；每道错题都有解析，「错题分析」里按课、主题和影响因素类别汇总薄弱点，可以一键重练。间隔达到 21 天算已掌握。快捷键：1–5 选项，Enter 提交 / 选建议评分。</p>
  <div class="field"><div><b>清空所有进度</b><div class="note">删除全部做题记录，不能撤销</div></div><button class="btn" id="rs" style="flex:0 0 auto;color:var(--bear)">清空</button></div>
  <div class="dlg" id="dlg"><p>确定清空全部 ${Object.keys(S.cards).length} 道题的做题记录？</p><div class="acts"><button class="btn" id="no">取消</button><button class="btn" id="yes" style="color:var(--bear)">确定清空</button></div></div>`}
@@ -341,7 +341,7 @@ document.addEventListener('click',async e=>{const t=e.target.closest('button,inp
  if(t.id==='yes'){const ids=Object.keys(S.cards);S.cards={};S.clr=Date.now();S.daily={date:todayKey(),newDone:0};saveLocal();if(col)for(const id of ids){try{await col.doc(id).delete()}catch(e){}}saveMeta();buildQueue();view='study';render();return}
 });
 document.addEventListener('change',e=>{const t=e.target;
- if(t.id==='im'&&t.files[0]){t.files[0].text().then(x=>{try{const o=JSON.parse(x);if(!o||typeof o.cards!=='object')throw 0;for(const [k,v] of Object.entries(o.cards)){const l=S.cards[k];if(!l||(v.last||0)>(l.last||0))S.cards[k]=v}if(o.settings)S.settings={...S.settings,...o.settings};saveLocal();buildQueue();view='set';render();syncNote='已导入备份'}catch(err){syncNote='备份文件读不出来'}render()});return}
+ if(t.id==='im'&&t.files[0]){t.files[0].text().then(async x=>{const up=[];try{const o=JSON.parse(x);if(!o||typeof o.cards!=='object')throw 0;for(const [k,v] of Object.entries(o.cards)){const l=S.cards[k];if(!l||(v.last||0)>(l.last||0)){S.cards[k]=v;up.push(k)}}if(o.settings)S.settings={...S.settings,...o.settings};saveLocal();buildQueue();view='set';render();syncNote='已导入备份';if(col&&up.length){let bad=0;for(const k of up){try{await col.doc(k).set(S.cards[k])}catch(e){bad++}}saveMeta();syncNote=bad?`已导入，但有 ${bad} 题没存到云端，再打开一次会自动补传`:'已导入，并同步到你的账号'}}catch(err){syncNote='备份文件读不出来'}render()});return}
  if(t.id==='upto'){setUpTo(+t.value);return}
  if(t.id==='ni'){S.settings.noImg=!t.checked;saveMeta();queue=[];cur=null;buildQueue();view='set';render();return}
  if(t.id==='np'||t.id==='mr'){const v=Math.max(0,Math.round(+t.value||0));S.settings[t.id==='np'?'newPerDay':'maxReview']=v;saveMeta();buildQueue();view='set';render()}});
@@ -453,6 +453,35 @@ document.addEventListener('click',async e=>{const t=e.target.closest('#gson,#gsn
  if(t.id==='gsoff'){GS.tok='';GS.id='';try{localStorage.removeItem('pa-gh-token');localStorage.removeItem('pa-gh-gist')}catch(x){}syncNote='进度存在这台设备的浏览器里';render()}});
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')gsSync(false)});
 if(GS.tok)gsSync(false);
+
+/* 2026-12-22 加密看图题：题目和图片都是加密文件，输对密码才解开。解开用的钥匙只存在这台设备。 */
+const ENC={salt:'70815c480d9b6fda7a1fa34a89612e7f',iter:600000,n:627,key:null,msg:'',busy:false,url:{},wait:{}};
+const hex2=h=>Uint8Array.from(h.match(/../g),x=>parseInt(x,16)),b64=a=>btoa(String.fromCharCode(...a)),un64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function encGet(n,mode){const r=await fetch('x/'+n,{cache:mode||'default'});if(!r.ok)throw new Error('HTTP '+r.status);
+ const b=new Uint8Array(await r.arrayBuffer());return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12)},ENC.key,b.slice(12))}
+async function encOpen(raw){ENC.key=await crypto.subtle.importKey('raw',raw,'AES-GCM',false,['decrypt']);
+ const o=JSON.parse(new TextDecoder().decode(await encGet('q.bin','no-cache')));
+ if(!hasImg()){const full=[],m=new Map(o.q),t=BANK.questions;let j=0;for(let i=0;i<t.length+m.size;i++)full.push(m.has(i)?m.get(i):t[j++]);BANK.questions=full.filter(Boolean)}
+ BANK.images=o.images;ENC.ok=true}
+function encDone(){if(!graded){const v=view;queue=[];cur=null;buildQueue();view=v}render()}
+const encSrc=n=>ENC.url[n]||'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==';
+async function encFill(){for(const im of document.querySelectorAll('img[data-enc]')){const n=im.dataset.enc;if(ENC.url[n]){if(im.src!==ENC.url[n])im.src=ENC.url[n];continue}
+ if(ENC.wait[n])continue;ENC.wait[n]=1;
+ encGet(n).then(b=>{ENC.url[n]=URL.createObjectURL(new Blob([b],{type:new Uint8Array(b)[0]===137?'image/png':'image/jpeg'}));document.querySelectorAll('img[data-enc="'+n+'"]').forEach(x=>x.src=ENC.url[n])})
+ .catch(()=>{const f=document.querySelector('img[data-enc="'+n+'"]');if(f&&f.nextElementSibling)f.nextElementSibling.textContent='图片没加载出来，检查网络后刷新网页'}).finally(()=>{delete ENC.wait[n]})}}
+new MutationObserver(encFill).observe($('#view'),{childList:true,subtree:true});
+function encField(){return ENC.ok?`<div class="field"><div><b>看图题</b><div class="note">这台设备已解锁 ${ENC.n} 道看图题。</div></div><button class="btn" id="enoff" style="flex:0 0 auto">锁上</button></div>`
+ :`<div class="field" style="flex-wrap:wrap"><div style="flex:1 1 260px"><b>看图题（加密）</b><div class="note">输入密码解锁 ${ENC.n} 道看图题，每台设备输一次。${ENC.msg?'<br><span style="color:var(--bear)">'+esc(ENC.msg)+'</span>':''}</div></div><div style="display:flex;gap:8px;flex:1 1 220px"><input type="password" id="enpw" placeholder="看图题密码" autocomplete="off" autocapitalize="characters" style="flex:1;min-width:0"><button class="btn" id="enon" style="flex:0 0 auto" ${ENC.busy?'disabled':''}>${ENC.busy?'解锁中…':'解锁'}</button></div></div>`}
+document.addEventListener('click',async e=>{const t=e.target.closest('#enon,#enoff');if(!t)return;
+ if(t.id==='enoff'){try{localStorage.removeItem('pa-img-key')}catch(x){}location.reload();return}
+ const v=($('#enpw').value||'').toUpperCase().replace(/[^A-Z0-9]/g,'');if(!v||ENC.busy)return;ENC.busy=true;ENC.msg='';render();
+ try{const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(v),'PBKDF2',false,['deriveBits']);
+  const raw=new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:hex2(ENC.salt),iterations:ENC.iter},k,512)).slice(0,32);
+  await encOpen(raw);try{localStorage.setItem('pa-img-key',b64(raw))}catch(x){}
+  if(S.settings.noImg){S.settings.noImg=false;saveMeta()}ENC.busy=false;encDone()}
+ catch(x){ENC.busy=false;ENC.msg=x.name==='OperationError'?'密码不对，请核对后再试':'没能下载题目，检查网络后再试';render()}});
+{let k=null;try{k=localStorage.getItem('pa-img-key')}catch(e){}
+ if(k)encOpen(un64(k)).then(encDone).catch(x=>{ENC.msg=x.name==='OperationError'?'密码已更换，请重新输入':'看图题没加载出来，检查网络后刷新网页';if(view==='set')render()})}
 
 if(OFFLINE&&(NATIVE()||/*WEBKEY*/false)&&typeof keyValid==='function'&&localStorage.getItem('pa-key-ok')!=='1'){
  const g=document.createElement('div');g.id='gate';g.style.cssText='position:fixed;inset:0;z-index:999;background:var(--bg);display:grid;place-items:center;padding:24px';
